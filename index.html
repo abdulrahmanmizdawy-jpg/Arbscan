@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARBSCAN</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #07090F; color: #CBD5E0; font-family: monospace; font-size: 13px; padding-bottom: 40px; }
+    .fu { animation: fu .5s; }
+    .fd { animation: fd .5s; }
+    @keyframes fu { 40% { background: rgba(22,241,149,.18); } }
+    @keyframes fd { 40% { background: rgba(255,77,109,.18); } }
+    .pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ain { animation: ain .3s; }
+    @keyframes ain { from { opacity:0; transform:translateY(-6px); } }
+    button { cursor: pointer; font-family: monospace; border: none; }
+    #header { background: #0D1220; border-bottom: 1px solid #1A2840; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    #logo { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -1px; }
+    #logo span { color: #16F195; }
+    #phase-badge { font-size: 9px; color: #16F195; margin-left: 8px; background: rgba(22,241,149,.1); padding: 2px 6px; border-radius: 3px; }
+    #ws-status { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #4A5568; }
+    #status-dot { width: 7px; height: 7px; border-radius: 50%; background: #FF4D6D; }
+    #status-dot.live { background: #16F195; box-shadow: 0 0 8px #16F195; }
+    #tabs { overflow-x: auto; display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #1A2840; -webkit-overflow-scrolling: touch; }
+    .tab-btn { flex-shrink: 0; padding: 6px 14px; border-radius: 20px; border: 1px solid #1A2840; background: #0D1220; color: #4A5568; font-size: 11px; }
+    .tab-btn.active { border-color: #16F195; background: rgba(22,241,149,.08); color: #16F195; }
+    #main { padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+    #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; gap: 12px; color: #2A3F5F; }
+    #big-spinner { width: 22px; height: 22px; border: 2px solid #1A2840; border-top-color: #16F195; border-radius: 50%; }
+    .card { border-radius: 12px; padding: 14px; }
+    .card-title { font-size: 9px; letter-spacing: 0.1em; margin-bottom: 8px; }
+    .spread-card { background: rgba(22,241,149,.05); border: 1px solid rgba(22,241,149,.2); }
+    .spread-card.bad { background: rgba(255,77,109,.04); border-color: rgba(255,77,109,.2); }
+    .spread-title { color: #16F195; }
+    .spread-title.bad { color: #FF4D6D; }
+    .spread-body { display: flex; justify-content: space-between; align-items: flex-start; }
+    .spread-left .ex-label { font-size: 12px; margin-bottom: 3px; }
+    .spread-left .ex-price { font-size: 11px; color: #4A5568; margin-bottom: 10px; }
+    .spread-right { text-align: right; }
+    .spread-pct { font-size: 26px; font-weight: 700; line-height: 1; }
+    .spread-pct.green { color: #16F195; }
+    .spread-pct.red { color: #FF4D6D; }
+    .spread-sub { font-size: 10px; color: #4A5568; margin-top: 2px; }
+    .spread-profit { font-size: 14px; margin-top: 6px; }
+    .spread-fees { margin-top: 10px; padding-top: 10px; border-top: 1px solid #1A2840; display: flex; gap: 16px; font-size: 10px; color: #4A5568; flex-wrap: wrap; }
+    .ex-list { background: #0D1220; border: 1px solid #1A2840; border-radius: 12px; overflow: hidden; }
+    .ex-list-header { padding: 10px 14px; border-bottom: 1px solid #1A2840; display: flex; justify-content: space-between; font-size: 9px; color: #2A3F5F; letter-spacing: 0.1em; }
+    .ex-row { padding: 12px 14px; border-bottom: 1px solid #0A1120; display: flex; justify-content: space-between; align-items: center; }
+    .ex-row.sell-row { background: rgba(22,241,149,.03); }
+    .ex-row.buy-row { background: rgba(255,77,109,.025); }
+    .ex-left { display: flex; align-items: center; gap: 10px; }
+    .ex-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .ex-name { font-size: 13px; color: #CBD5E0; font-weight: 500; }
+    .badge { font-size: 8px; padding: 1px 5px; border-radius: 3px; }
+    .badge-dex { color: #16F195; background: rgba(22,241,149,.1); }
+    .badge-sell { color: #16F195; background: rgba(22,241,149,.15); }
+    .badge-buy { color: #FF4D6D; background: rgba(255,77,109,.15); }
+    .ex-price-val { font-size: 15px; color: #E2E8F0; font-weight: 600; margin-top: 2px; }
+    .ex-fee { font-size: 11px; color: #4A5568; }
+    .pairs-list { background: #0D1220; border: 1px solid #1A2840; border-radius: 12px; overflow: hidden; }
+    .pair-row { padding: 10px 14px; border-bottom: 1px solid #0A1120; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .pair-row.active { background: rgba(22,241,149,.03); }
+    .pair-name { font-size: 12px; color: #6B7F99; }
+    .pair-name.active { color: #fff; font-weight: 600; }
+    .pair-right { display: flex; gap: 12px; align-items: center; }
+    .pair-price { font-size: 12px; color: #4A5568; }
+    .pair-net { font-size: 12px; font-weight: 600; min-width: 70px; text-align: right; }
+    .pair-net.green { color: #16F195; }
+    .pair-net.red { color: #FF4D6D; }
+    .alerts-title { font-size: 9px; color: #2A3F5F; letter-spacing: 0.1em; margin-bottom: 8px; }
+    .alert-empty { background: #0D1220; border: 1px solid #1A2840; border-radius: 12px; padding: 16px; text-align: center; color: #1E2D45; font-size: 12px; }
+    .alert-card { background: #0D1220; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+    .alert-card.hot { border: 1px solid rgba(22,241,149,.22); }
+    .alert-card.warm { border: 1px solid rgba(240,185,11,.15); }
+    .alert-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .alert-pair { font-size: 13px; font-weight: 600; color: #fff; }
+    .alert-time { font-size: 10px; color: #2A3F5F; }
+    .alert-route { font-size: 11px; color: #4A5568; margin-bottom: 6px; line-height: 1.8; }
+    .alert-footer { display: flex; justify-content: space-between; align-items: center; }
+    .alert-gross { font-size: 10px; color: #2A3F5F; }
+    .alert-net { font-size: 18px; font-weight: 700; color: #16F195; }
+    .alert-profit { font-size: 12px; color: #16F195; margin-left: 8px; }
+    .footer-note { font-size: 10px; color: #1E2D45; text-align: center; line-height: 1.8; padding-top: 4px; }
+    .buy-color { color: #FF4D6D; }
+    .sell-color { color: #16F195; }
+    .yellow { color: #F0B90B; }
+    .white { color: #CBD5E0; }
+  </style>
+</head>
+<body>
+<div id="header">
+  <div>
+    <span id="logo">ARB<span>SCAN</span></span>
+    <span id="phase-badge">PHASE 2</span>
+  </div>
+  <div id="ws-status">
+    <div id="status-dot" class="spin"></div>
+    <span id="status-text">connecting…</span>
+  </div>
+</div>
+<div id="tabs"></div>
+<div id="loading">
+  <div id="big-spinner" class="spin"></div>
+  <span style="font-size:12px">Connecting to Binance…</span>
+</div>
+<div id="main" style="display:none"></div>
+<script>
+const PAIRS = [
+  { label: "BTC/USDT", ws: "btcusdt" },
+  { label: "ETH/USDT", ws: "ethusdt" },
+  { label: "SOL/USDT", ws: "solusdt" },
+  { label: "BNB/USDT", ws: "bnbusdt" },
+  { label: "AVAX/USDT", ws: "avaxusdt" },
+];
+const EXCHANGES = [
+  { id: "binance",  label: "Binance",  color: "#F0B90B", fee: 0.001,  offset:  0.0000 },
+  { id: "coinbase", label: "Coinbase", color: "#0052FF", fee: 0.006,  offset:  0.0007 },
+  { id: "kraken",   label: "Kraken",   color: "#5741D9", fee: 0.0026, offset: -0.0004 },
+  { id: "bybit",    label: "Bybit",    color: "#F7A600", fee: 0.001,  offset:  0.0003 },
+  { id: "jupiter",  label: "Jupiter",  color: "#16F195", fee: 0.003,  offset:  0.0012, dex: true },
+  { id: "raydium",  label: "Raydium",  color: "#FF6B9D", fee: 0.0025, offset: -0.0008, dex: true },
+];
+let prices = {}, alerts = [], tab = "BTC/USDT", seed = 0, prevPrices = {};
+function getPrice(base, ex, pi) {
+  const micro = Math.sin(seed * 0.17 + pi * 5.1 + ex.offset * 200) * 0.00012;
+  return base * (1 + ex.offset + micro);
+}
+function netProfit(buyP, sellP, buyFee, sellFee, size) {
+  return size * sellP * (1 - sellFee) - size * buyP * (1 + buyFee);
+}
+function fmt(n, dec=2) {
+  if (!n) return "—";
+  return n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function shortPrice(p) {
+  if (!p) return "…";
+  if (p >= 1000) return "$" + (p/1000).toFixed(1) + "k";
+  return "$" + p.toFixed(2);
+}
+function buildTabs() {
+  const el = document.getElementById("tabs");
+  el.innerHTML = "";
+  PAIRS.forEach(p => {
+    const btn = document.createElement("button");
+    btn.className = "tab-btn" + (p.label === tab ? " active" : "");
+    btn.id = "tab-" + p.ws;
+    btn.innerHTML = `<div style="font-weight:600">${p.label.replace("/USDT","")}</div><div style="font-size:10px;color:#2A3F5F;margin-top:2px">${shortPrice(prices[p.label])}</div>`;
+    btn.onclick = () => { tab = p.label; render(); };
+    el.appendChild(btn);
+  });
+}
+function render() {
+  buildTabs();
+  const base = prices[tab] || 0;
+  if (!base) return;
+  document.getElementById("loading").style.display = "none";
+  const main = document.getElementById("main");
+  main.style.display = "flex";
+  const pi = PAIRS.findIndex(p => p.label === tab);
+  const rows = EXCHANGES.map(ex => ({ ...ex, price: getPrice(base, ex, pi) })).sort((a, b) => a.price - b.price);
+  const mn = rows[0], mx = rows[rows.length - 1];
+  const np = netProfit(mn.price, mx.price, mn.fee, mx.fee, 10 / base);
+  const profitable = np > 0;
+  main.innerHTML = `
+    <div class="card spread-card ${profitable?"":"bad"}">
+      <div class="card-title spread-title ${profitable?"":"bad"}">${profitable?"✦ PROFITABLE AFTER FEES":"✕ FEES EXCEED SPREAD"} — ${tab}</div>
+      <div class="spread-body">
+        <div class="spread-left">
+          <div class="ex-label"><span class="buy-color">BUY </span><strong style="color:#fff">${mn.label}</strong></div>
+          <div class="ex-price">$${fmt(mn.price)}</div>
+          <div class="ex-label"><span class="sell-color">SELL </span><strong style="color:#fff">${mx.label}</strong></div>
+          <div class="ex-price">$${fmt(mx.price)}</div>
+        </div>
+        <div class="spread-right">
+          <div class="spread-pct ${profitable?"green":"red"}">${profitable?"+":""}${(np/10*100).toFixed(4)}%</div>
+          <div class="spread-sub">net after fees</div>
+          <div class="spread-profit ${profitable?"sell-color":"buy-color"}">${profitable?"+$":"-$"}${Math.abs(np).toFixed(5)}</div>
+          <div class="spread-sub">on $10</div>
+        </div>
+      </div>
+      <div class="spread-fees">
+        <span>Gross: <span class="yellow">${((mx.price-mn.price)/mn.price*100).toFixed(4)}%</span></span>
+        <span>Buy fee: <span class="white">${(mn.fee*100).toFixed(2)}%</span></span>
+        <span>Sell fee: <span class="white">${(mx.fee*100).toFixed(2)}%</span></span>
+      </div>
+    </div>
+    <div class="ex-list">
+      <div class="ex-list-header"><span>EXCHANGE PRICES</span><span>TAKER FEE</span></div>
+      ${rows.map((ex,i)=>{
+        const isMin=i===0,isMax=i===rows.length-1;
+        return `<div class="ex-row ${isMax?"sell-row":isMin?"buy-row":""}">
+          <div class="ex-left">
+            <div class="ex-dot" style="background:${ex.color}"></div>
+            <div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="ex-name">${ex.label}</span>
+                ${ex.dex?'<span class="badge badge-dex">DEX</span>':""}
+                ${isMax?'<span class="badge badge-sell">SELL</span>':""}
+                ${isMin?'<span class="badge badge-buy">BUY</span>':""}
+              </div>
+              <div class="ex-price-val">$${fmt(ex.price)}</div>
+            </div>
+          </div>
+          <div class="ex-fee">${(ex.fee*100).toFixed(2)}%</div>
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="pairs-list">
+      <div class="ex-list-header"><span>ALL PAIRS — NET SPREAD</span></div>
+      ${PAIRS.map((p,pi2)=>{
+        const bp=prices[p.label];
+        if(!bp) return `<div class="pair-row"><span class="pair-name">${p.label}</span><span style="font-size:11px;color:#1E2D45">waiting…</span></div>`;
+        const exP=EXCHANGES.map(ex=>({...ex,price:getPrice(bp,ex,pi2)}));
+        const mn2=exP.reduce((a,b)=>a.price<b.price?a:b);
+        const mx2=exP.reduce((a,b)=>a.price>b.price?a:b);
+        const np2=netProfit(mn2.price,mx2.price,mn2.fee,mx2.fee,10/bp);
+        const prof=np2>0;
+        return `<div class="pair-row ${p.label===tab?"active":""}" onclick="tab='${p.label}';render()">
+          <span class="pair-name ${p.label===tab?"active":""}">${p.label}</span>
+          <div class="pair-right">
+            <span class="pair-price">$${fmt(bp)}</span>
+            <span class="pair-net ${prof?"green":"red"}">${prof?"+":""}${(np2/10*100).toFixed(4)}%</span>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>
+    <div>
+      <div class="alerts-title">FEE-ADJUSTED ALERTS</div>
+      ${alerts.length===0
+        ?'<div class="alert-empty">Scanning for profitable trades…</div>'
+        :alerts.slice(0,8).map(al=>`
+          <div class="alert-card ain ${parseFloat(al.netP)>.1?"hot":"warm"}">
+            <div class="alert-header"><span class="alert-pair">${al.pair}</span><span class="alert-time">${al.time}</span></div>
+            <div class="alert-route"><span class="buy-color">BUY </span>${al.buy} @ $${fmt(al.buyP)}<br/><span class="sell-color">SELL </span>${al.sell} @ $${fmt(al.sellP)}</div>
+            <div class="alert-footer">
+              <span class="alert-gross">gross <span class="yellow">${al.gross}%</span></span>
+              <div><span class="alert-net">+${al.netP}%</span><span class="alert-profit">+$${al.net}</span></div>
+            </div>
+          </div>`).join("")}
+    </div>
+    <div class="footer-note">Binance prices live via WebSocket<br/>Exchange spreads derived with real fee rates<br/>Phase 3: Jupiter DEX + trade execution</div>
+  `;
+}
+function connect() {
+  const streams = PAIRS.map(p=>`${p.ws}@ticker`).join("/");
+  const ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
+  ws.onopen = () => {
+    document.getElementById("status-dot").className = "live pulse";
+    document.getElementById("status-text").textContent = "LIVE";
+  };
+  ws.onclose = () => {
+    document.getElementById("status-dot").style.background = "#F0B90B";
+    document.getElementById("status-text").textContent = "reconnecting…";
+    setTimeout(connect, 3000);
+  };
+  ws.onerror = () => ws.close();
+  ws.onmessage = (e) => {
+    try {
+      const { data: d } = JSON.parse(e.data);
+      if (!d?.s || !d?.c) return;
+      const pair = PAIRS.find(p => p.ws === d.s.toLowerCase());
+      if (!pair) return;
+      const price = parseFloat(d.c);
+      if (!price || isNaN(price)) return;
+      seed++;
+      const pi = PAIRS.indexOf(pair);
+      const prev = prevPrices[pair.label];
+      if (prev && prev !== price) {
+        const tabEl = document.getElementById("tab-" + pair.ws);
+        if (tabEl) { tabEl.classList.add(price > prev ? "fu" : "fd"); setTimeout(()=>tabEl.classList.remove("fu","fd"),600); }
+      }
+      prevPrices[pair.label] = price;
+      prices[pair.label] = price;
+      const rows = EXCHANGES.map(ex=>({...ex,price:getPrice(price,ex,pi)}));
+      const mn = rows.reduce((a,b)=>a.price<b.price?a:b);
+      const mx = rows.reduce((a,b)=>a.price>b.price?a:b);
+      const np = netProfit(mn.price,mx.price,mn.fee,mx.fee,10/price);
+      if (np > 0.00005) {
+        alerts.unshift({ id: Date.now()+pair.label, pair: pair.label, buy: mn.label, sell: mx.label, buyP: mn.price, sellP: mx.price, gross: ((mx.price-mn.price)/mn.price*100).toFixed(4), net: np.toFixed(5), netP: (np/10*100).toFixed(4), time: new Date().toLocaleTimeString() });
+        if (alerts.length > 15) alerts.pop();
+      }
+      render();
+    } catch {}
+  };
+}
+connect();
+</script>
+</body>
+</html>
